@@ -87,10 +87,36 @@ export default function PipelinePage() {
   // Fetch contacts, mapping sang các column, gán full_name cho assignedTo
   const fetchContacts = async (profilesMapArg?: { [key: string]: string }) => {
     setLoading(true)
-    const { data, error } = await supabase
-      .from('contacts')
-      .select('*')
-      .order('created_at', { ascending: false })
+
+    // Lấy thông tin user hiện tại & role để phân quyền
+    const { data: authData } = await supabase.auth.getUser()
+    const currentUser = authData?.user
+
+    let query = supabase.from('contacts').select('*').order('created_at', { ascending: false })
+
+    if (currentUser) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', currentUser.id)
+        .single()
+
+      const role = profile?.role || 'sales'
+
+      if (role === 'sales') {
+        query = query.eq('assigned_to', currentUser.id)
+      } else if (role === 'manager') {
+        const { data: managedSales } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('manager_id', currentUser.id)
+
+        const managedIds = managedSales?.map((s) => s.id) || []
+        query = query.in('assigned_to', [currentUser.id, ...managedIds])
+      }
+    }
+
+    const { data, error } = await query
 
     if (error) {
       setLoading(false)
