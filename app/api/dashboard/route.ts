@@ -1,58 +1,40 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import supabaseAdmin from "@/lib/supabaseAdmin";
 import dayjs from "dayjs";
 
-export async function GET() {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
+export const dynamic = "force-dynamic";
 
-  // Lấy toàn bộ contacts từ view (đảm bảo đã có trường created_at, life_stage)
-  const { data: contacts = [] } = await supabase
+export async function GET() {
+  const { data: contacts = [] } = await supabaseAdmin
     .from("dashboard_contacts_view")
     .select("*");
 
-  // Lấy toàn bộ appointments
-  const { data: appointments = [] } = await supabase
+  const { data: appointments = [] } = await supabaseAdmin
     .from("appointments")
     .select("scheduled_at");
 
-  // Life Stage
   const stageArr = ["Subscriber", "Lead", "Opportunity", "Customer"];
   const lifeStageData = stageArr.map((stage) => ({
     name: stage,
-    value: contacts.filter((c) => c.life_stage?.toLowerCase() === stage.toLowerCase()).length || 0,
+    value: contacts.filter((c: any) => c.life_stage?.toLowerCase() === stage.toLowerCase()).length || 0,
   }));
 
-  // Thời gian tính toán
   const startOfThisMonth = dayjs().startOf("month");
   const startOfLastMonth = dayjs().subtract(1, "month").startOf("month");
-  const endOfLastMonth = startOfThisMonth;
 
-  // Stats Card 1: Tổng số liên hệ
   const totalContacts = contacts.length;
-
-  // Stats Card 2: Tỷ lệ chuyển đổi (demo: tỷ lệ Customer trên tổng số Contact)
-  const totalCustomers = contacts.filter((c) => c.life_stage === "Customer").length;
+  const totalCustomers = contacts.filter((c: any) => c.life_stage === "Customer").length;
   const conversionRate = totalContacts === 0 ? 0 : (totalCustomers / totalContacts) * 100;
-  // Bạn có thể tuỳ biến logic conversionRate theo nghiệp vụ của bạn
+  const totalLeads = contacts.filter((c: any) => c.life_stage === "Lead").length;
 
-  // Stats Card 3: Số lead đang active
-  const totalLeads = contacts.filter((c) => c.life_stage === "Lead").length;
-
-  // Stats Card 4: Liên hệ mới tháng này
-  const newContactsThisMonth = contacts.filter((c) =>
+  const newContactsThisMonth = contacts.filter((c: any) =>
     c.created_at && dayjs(c.created_at).isAfter(startOfThisMonth)
   ).length;
 
-  // Liên hệ mới tháng trước
-  const newContactsLastMonth = contacts.filter((c) =>
-    c.created_at &&
-    dayjs(c.created_at).isSame(startOfLastMonth, "month")
+  const newContactsLastMonth = contacts.filter((c: any) =>
+    c.created_at && dayjs(c.created_at).isSame(startOfLastMonth, "month")
   ).length;
 
-  // % thay đổi tháng này so với tháng trước
   const calcChange = (current: number, previous: number) => {
     if (previous === 0) return "+100%";
     const diff = current - previous;
@@ -60,7 +42,6 @@ export async function GET() {
     return `${diff >= 0 ? "+" : ""}${percent}%`;
   };
 
-  // Stats Cards
   const stats = [
     {
       title: "Total Contacts",
@@ -96,16 +77,15 @@ export async function GET() {
     },
   ];
 
-  // Monthly Activity Trend (12 tháng gần nhất)
   const months = Array.from({ length: 12 }, (_, i) =>
     dayjs().subtract(11 - i, "month").startOf("month")
   );
   const activityData = months.map((month) => {
     const label = month.format("MMM YYYY");
-    const contactsCount = contacts.filter((c) =>
+    const contactsCount = contacts.filter((c: any) =>
       c.created_at && dayjs(c.created_at).isSame(month, "month")
     ).length;
-    const appointmentsCount = appointments.filter((a) =>
+    const appointmentsCount = appointments.filter((a: any) =>
       a.scheduled_at && dayjs(a.scheduled_at).isSame(month, "month")
     ).length;
     return {
